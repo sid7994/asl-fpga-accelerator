@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
 pynq_driver.py — PYNQ-Z2 driver for mlp_top_pynq
-Run on the PYNQ-Z2 board (Jupyter / terminal), not on your laptop.
+Run on the PYNQ-Z2 board (Jupyter / terminal).
 
 Requires: pynq, numpy, mediapipe, opencv-python (on the board, or
 feed pre-captured landmarks from a file for a bench test).
 
 Overlay: mlp.bit built from Vivado Block Design with:
   - ZYNQ7 PS, FCLK_CLK0 = 100 MHz
-  - mlp_top_pynq_0, AXI-Lite base 0x43C00000 (example — check Address Editor)
+  - mlp_top_pynq_0, AXI-Lite base 0x43C00000 (example — confirm in the
+    Vivado Address Editor and set BASE below to match)
   - AXI DMA optional, not needed for MMIO path
 
 Usage (bench test with a CSV row):
@@ -21,14 +22,14 @@ import argparse
 import time
 import numpy as np
 
-# PYNQ imports are board-only — guard them so this file can be linted on laptop
+# PYNQ imports are board-only — guard them so this file can be linted off-board
 try:
     from pynq import Overlay, MMIO
     HAS_PYNQ = True
 except ImportError:
     HAS_PYNQ = False
 
-BASE = 0x43C00000  # CHANGE to your Address Editor base for mlp_top_pynq_0
+BASE = 0x43C00000  # set to the Address Editor base for mlp_top_pynq_0
 REG_CONTROL = 0x000
 REG_STATUS  = 0x004
 REG_CLASS   = 0x008
@@ -50,7 +51,8 @@ def predict_mmio(mmio, feats_q88):
         mmio.write(REG_IN_BASE + i*4, int(v) & 0xFFFF)
     # Start
     mmio.write(REG_CONTROL, 1)
-    # Poll DONE (timeout 10 ms at 100 MHz, core is ~285 cycles = 2.85 us)
+    # Poll DONE (100 ms timeout; inference itself is a few hundred
+    # cycles at 100 MHz, i.e. a few microseconds)
     t0 = time.time()
     while True:
         status = mmio.read(REG_STATUS)
@@ -59,6 +61,8 @@ def predict_mmio(mmio, feats_q88):
         if time.time() - t0 > 0.1:
             raise RuntimeError(f"Timeout waiting for DONE, STATUS={status:#x}")
     cls = mmio.read(REG_CLASS) & 0x7
+    if cls > 5:
+        raise RuntimeError(f"Invalid RESULT_CLASS={cls} (7 = no result)")
     logit_raw = mmio.read(REG_LOGIT) & 0xFFFF
     logit = logit_raw - 0x10000 if logit_raw & 0x8000 else logit_raw
     cycles = mmio.read(REG_CYCLES)
@@ -79,14 +83,15 @@ def main():
 
     print(f"Loading overlay {args.bit} ...")
     ol = Overlay(args.bit)
-    # IP name depends on your Block Design — adjust if different
+    # IP name depends on the Block Design — adjust if different
     ip = ol.mlp_top_pynq_0
     mmio = MMIO(BASE, 0x1000)
     print("Overlay loaded. INPUT_COUNT =", mmio.read(REG_COUNT))
 
     if args.live:
-        print("Live mode needs a camera + MediaPipe on the board — see README for the full live script.")
-        print("For now, use --csv for a bench test.")
+        print("Live mode is not implemented in this script (it needs a")
+        print("camera + MediaPipe landmark extraction on the board).")
+        print("Use --csv for a bench test with pre-captured landmarks.")
         return
 
     if not args.csv:

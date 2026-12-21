@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 gen_mem.py — Convert a trained model.pkl (sklearn MLP) to Q8.8 .mem files
-for the RTL BRAMs, and generate a golden test vector.
+for the RTL weight arrays, and generate a golden test vector.
 
 Usage:
   python3 scripts/gen_mem.py --model model.pkl --csv landmarks.csv --out tb/ --sample 0
@@ -17,8 +17,14 @@ Order:
   b3.mem: 6 entries
   golden_in.mem: 63 Q8.8 inputs from one CSV row (already normalized)
 
-NOTE: The model.pkl uploaded on 2026-11-11 is OUTDATED per user.
-Use your CURRENT model.pkl — this script works with any 63-32-16-6 model.
+Weights provenance: the .mem files committed in tb/ were generated
+from an earlier trained model and are kept as simulation test
+fixtures. The accuracy figures quoted for this project (98.4% float
+vs 97.9% Q8.8 RTL on 1,801 vectors) were measured on a later trained
+model that is not committed to this repository. Regenerate the .mem
+files from that model's model.pkl with this script before using the
+weights for a board build or quoting accuracy for a specific build.
+This script works with any 63-32-16-6 model in the format above.
 """
 import argparse, pickle, csv
 import numpy as np
@@ -71,8 +77,9 @@ def main():
     print(f"Wrote w1/b1/w2/b2/w3/b3 .mem to {args.out}/")
 
     if args.csv:
-        # CSV is already normalized wrist-centred floats in [-1,1] in the
-        # current dataset; quantize directly. If your CSV is raw, normalize first.
+        # The CSV is expected to hold already-normalized wrist-centred
+        # floats in [-1,1]; they are quantized directly. Raw landmark
+        # coordinates must be normalized before use.
         rows = []
         with open(args.csv, newline='') as f:
             r = csv.reader(f)
