@@ -1,8 +1,7 @@
 // mlp_tb.v — Testbench for mlp_core
-// Loads w*.mem / b*.mem from tb/ (copy from scripts/ output)
-// Sends one frame of 63 Q8.8 inputs, waits for done, checks class.
-// Golden vectors: see scripts/gen_mem.py — it generates
-//   golden_in.mem (63 values), golden_out.txt (expected class)
+// Loads w*.mem / b*.mem from tb/.
+// Sends one frame of 63 Q8.8 inputs (golden_in.mem), waits for done,
+// checks the predicted class against +exp=N.
 // Run from tb/ so $readmemh finds the .mem files:
 //   iverilog -o mlp_tb.vvp ../rtl/pe_q88.v ../rtl/mlp_core.v ../rtl/mlp_top.v mlp_tb.v
 //   vvp mlp_tb.vvp +exp=0
