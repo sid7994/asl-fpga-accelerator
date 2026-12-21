@@ -19,7 +19,7 @@ Guide: Dr Tushara H P, Model Engineering College, Thrikkakara.
 - **Q8.8 fixed-point** (16-bit) throughout; 2,624 MACs and 2,678 parameters per inference
 - **16 processing elements**, folded/time-multiplexed, 3-stage pipelined MAC (input registers → DSP → product register → accumulate, 1 MAC/cycle throughput)
 - ReLU on hidden layers, bias added in the store state, split 2-cycle argmax on the output layer
-- **294 cycles per inference = 2.94 µs at 100 MHz**
+- **~256 cycles per inference incl. input loading = 2.56 µs at 100 MHz** (measured in AXI-Lite simulation)
 - Input: 63 wrist-normalised landmark values in Q8.8; output: predicted class (0–5) + logit
 - AXI4-Stream wrapper (`mlp_top`), plus a PYNQ-Z2 top (`mlp_top_pynq`) with AXI-Lite control/status, MMIO input path, class LEDs and a DDS sine tone (440 + class×110 Hz)
 
