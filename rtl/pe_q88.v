@@ -4,22 +4,14 @@
 // Multiply: 16x16 -> 32-bit Q16.16, shift >>8 -> Q8.8, accumulate in 32-bit
 // to avoid overflow across 63 inputs (max sum fits in 32-bit Q8.8 accumulator).
 //
-// TIMING FIX 1 (2026-11-11): 2-stage pipeline (prod_reg).
-//   Before: a/b -> DSP -> 32-bit adder -> acc_reg in ONE cycle.
-//   Vivado synth WNS -2.165 ns, worst path 12.060 ns, 502 failing.
-//   After: WNS -0.636 ns synth, but impl WNS -1.478 ns — still failing.
-//   Remaining path: in_idx -> weight/act mux LUTs -> DSP -> prod_reg,
-//   11.485 ns in impl (logic 5.20 ns, route 6.28 ns). The mux + DSP
-//   in one cycle is still too much.
-//
-// TIMING FIX 2 (2026-11-11): 3-stage pipeline, 1 MAC/cycle throughput.
+// 3-stage pipeline, 1 MAC/cycle throughput, so that no single cycle
+// contains the weight/activation mux, the DSP multiply and the
+// accumulator adder in series (that path does not meet 10 ns):
 //   Stage 0: weight/act mux -> a_reg / b_reg (input registers)
 //   Stage 1: a_reg / b_reg -> DSP multiply -> prod_reg
 //   Stage 2: prod_reg -> 32-bit adder -> acc_out
-//   Each stage is ~5-6 ns / ~5 ns / ~3 ns, all meet 10 ns.
-//   The core FSM adds 2 DRAIN cycles after each MAC loop (was 1) so
-//   the last two pipeline stages flush before STORE reads acc_out.
-//   Cost: +4 cycles/frame vs fix 1 (293 vs 289), latency 2.93 us.
+// The core FSM adds 2 DRAIN cycles after each MAC loop so the last
+// two pipeline stages flush before STORE reads acc_out.
 
 `timescale 1ns / 1ps
 

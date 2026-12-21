@@ -1,17 +1,18 @@
-// mlp_core.v — Folded 16-PE MLP Core (complete)
-// Spec from updated.tex Phase-II:
+// mlp_core.v — Folded 16-PE MLP core
 //   L1: 63 -> 32  (2016 MACs)
 //   L2: 32 -> 16  ( 512 MACs)
 //   L3: 16 ->  6  (  96 MACs)
-//   Total 2624 MACs, 2678 params, Q8.8, 100 MHz
-//   16 PEs time-multiplexed, ~174 MAC cycles + overhead
-//   Target: ~294 cycles/frame = 2.94 us @ 100 MHz (was 285, +8 DRAIN
-//   cycles after 3-stage pipelining the PE, +1 for split argmax,
-//   2026-11-11 timing fix 3)
+//   Total 2624 MACs, 2678 parameters, Q8.8 fixed-point, 100 MHz target.
+//   16 PEs are time-multiplexed across each layer's outputs; the FSM
+//   includes drain cycles that flush the 3-stage pipelined PEs before
+//   each store, and a 2-cycle split argmax.
 //
-// Weights in BRAM via $readmemh (simulation + Vivado init):
+// Weights are $readmemh-initialised arrays (simulation and Vivado
+// synthesis; in the placed mlp_top implementation they map to LUT
+// logic, using 0 Block RAM):
 //   w1.mem 63x32, b1.mem 32, w2.mem 32x16, b2.mem 16, w3.mem 16x6, b3.mem 6
 //   Q8.8, 16-bit signed. Indexing: w1[out*63+in], w2[out*32+in], w3[out*16+in]
+//   Provenance of the committed .mem files: see README.md ("Weights").
 //
 // Interface: stream 63x Q8.8 in, output class 0..5 + logit.
 // ReLU on L1/L2, argmax on L3 (no softmax in HW).
@@ -55,15 +56,15 @@ module mlp_core #(
                S_L2_CLEAR=5, S_L2_MAC=6, S_L2_STORE=7,
                S_L3_CLEAR=8, S_L3_MAC=9, S_L3_STORE=10,
                S_ARGMAX=11, S_DONE=12,
-               // DRAIN states (timing fix 2026-11-11): 2 cycles after
-               // each MAC loop, mac_en=0, so the 3-stage pipelined PE
-               // flushes: DRAIN = DSP multiplies last inputs, DRAIN2 =
+               // DRAIN states: 2 cycles after each MAC loop with
+               // mac_en=0, so the 3-stage pipelined PE flushes:
+               // DRAIN = DSP multiplies last inputs, DRAIN2 =
                // accumulator adds last product, before STORE reads acc_out.
                S_L1_DRAIN=13, S_L2_DRAIN=14, S_L3_DRAIN=15,
                S_L1_DRAIN2=16, S_L2_DRAIN2=17, S_L3_DRAIN2=18,
-               // S_ARGMAX2 (timing fix 3, 2026-11-11): split the 6-way
-               // argmax compare across 2 cycles (0..2, then 3..5) so
-               // the compare chain is not 11 logic levels in one cycle.
+               // S_ARGMAX2: the 6-way argmax compare is split across
+               // 2 cycles (0..2, then 3..5) to shorten the compare
+               // chain in any single cycle.
                S_ARGMAX2=19;
     reg [4:0] state;
     reg [6:0] in_cnt;
@@ -158,7 +159,7 @@ module mlp_core #(
     // loop compare against the STALE logit, so the first frame's
     // argmax picks the last positive logit instead of the largest.
     // These regs also hold the mid result (best of act_out[0..2])
-    // across S_ARGMAX -> S_ARGMAX2 (timing fix 3).
+    // across S_ARGMAX -> S_ARGMAX2.
     reg signed [15:0] best_val;
     reg [2:0] best_idx;
     always @(posedge clk or negedge rst_n) begin
@@ -243,9 +244,8 @@ module mlp_core #(
                     state <= S_ARGMAX;
                 end
                 S_ARGMAX: begin
-                    // Timing fix 3: split 6-way argmax across 2 cycles.
-                    // This cycle: best of act_out[0..2] only (3 compares
-                    // instead of 5, ~half the logic levels). best_val /
+                    // Split argmax, first half: best of act_out[0..2]
+                    // only (3 compares instead of 5). best_val /
                     // best_idx are regs, so the mid result is held for
                     // S_ARGMAX2. No output yet.
                     best_val = act_out[0];

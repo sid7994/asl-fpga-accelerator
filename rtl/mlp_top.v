@@ -1,10 +1,10 @@
-// mlp_top.v — Top-level for Zynq PL
-// Wraps mlp_core with AXI4-Stream slave (input) / master (output).
-// For now: 16-bit Q8.8 in, 3-bit class + 16-bit logit out.
-// PS (Zynq) feeds 63x Q8.8 landmarks via AXI4-Stream / DMA.
-// DDS audio and AXI-Lite control are TODO in next step — this top
-// is the synthesizable inference core.
-// Target: 100 MHz, Zynq-7000 / ZCU106 (generic, no board-specific IP yet).
+// mlp_top.v — AXI4-Stream top-level for the Zynq PL
+// Wraps mlp_core with an AXI4-Stream slave (input) / master (output):
+// 63x 16-bit Q8.8 landmarks in, 3-bit class + 16-bit logit out.
+// This is the standalone inference core used for the Vivado
+// implementation results in README.md. For the PYNQ-Z2 board top with
+// AXI-Lite control, LEDs and DDS audio, see mlp_top_pynq.v.
+// Target: 100 MHz, Zynq-7000 (XC7Z020).
 
 `timescale 1ns / 1ps
 
