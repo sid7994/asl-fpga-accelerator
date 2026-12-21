@@ -1,9 +1,9 @@
 # vivado_run_all.tcl — Test all 6 letters in one Vivado run
-# Run from the asl_fpga_rtl folder. This version auto-opens the project
-# if none is open, so you don't get "No open project".
-# In Tcl Console:
-#   cd C:/Users/User/Downloads/asl_fpga_rtl/asl_fpga_rtl
+# Run from the repository root in the Vivado Tcl Console:
+#   cd <path-to-repository>
 #   source vivado_run_all.tcl
+# Opens the existing project if none is open, creating it first via
+# vivado_create_project.tcl if needed.
 # Expected output:
 #   TB_ALL: frame 0 letter a -> class 0 logit 1702 PASS
 #   TB_ALL: frame 1 letter b -> class 1 logit 1229 PASS

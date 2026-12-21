@@ -1,6 +1,6 @@
 # vivado_create_project.tcl — Vivado 2022.2, PYNQ-Z2
-# Run in Vivado Tcl Console (bottom of your screenshot):
-#   cd C:/path/to/asl_fpga_rtl
+# Run in the Vivado Tcl Console from the repository root:
+#   cd <path-to-repository>
 #   source vivado_create_project.tcl
 #
 # This creates the project, adds RTL + testbench, sets tops,
@@ -20,7 +20,7 @@ if {[file exists $proj_dir]} {
 create_project $proj_name $proj_dir -part $part -force
 puts "Project created: $proj_name, part $part"
 
-# Design sources — plain Verilog, no IP yet
+# Design sources — plain Verilog, no IP
 add_files -norecurse [glob rtl/*.v]
 # For synthesis use mlp_top_pynq as top later; for sim, mlp_top is the DUT
 set_property top mlp_top [get_filesets sources_1]
@@ -44,15 +44,16 @@ update_compile_order -fileset sim_1
 puts ""
 puts "=== Files added ==="
 puts "RTL: pe_q88.v, mlp_core.v, mlp_top.v, mlp_top_pynq.v, dds_tone.v"
-puts "TB: mlp_tb.v  (sim top)"
+puts "TB: mlp_tb.v (sim top), mlp_tb_all.v, tb_pynq_axilite.v"
 puts "MEM: w1/b1/w2/b2/w3/b3 + golden_in.mem (sample 0, label a, exp 0)"
 puts ""
 puts "=== Running simulation ==="
-puts "If the sim does not auto-start, use: launch_simulation"
-puts "In the sim, set: +exp=0  (Simulation Settings -> xsim.simulate.xsim.more_options, add: -testplusarg exp=0)"
-puts "Or just run: launch_simulation -simset sim_1"
+puts "Expected class is passed as +exp=0 (Simulation Settings ->"
+puts "xsim.simulate.xsim.more_options: -testplusarg exp=0). To run the"
+puts "other testbenches, set the sim_1 top to mlp_tb_all or"
+puts "tb_pynq_axilite and launch_simulation again."
 
-# Launch sim — comment this out if you want to run it manually from the GUI
+# Launch the simulation
 launch_simulation
 run 10us
 
@@ -65,4 +66,4 @@ puts "To test other classes, regenerate golden_in.mem with:"
 puts "  python scripts/gen_mem.py --model <model.pkl> --csv <landmarks.csv> --out tb --sample <N>"
 puts "then re-copy tb/*.mem to the xsim dir and re-run."
 puts ""
-puts "For synthesis (not sim): set top to mlp_top_pynq, add constraints/pynq_z2.xdc, Run Synthesis."
+puts "For synthesis: source vivado_synth_pynq_z2.tcl (top mlp_top_pynq)."
