@@ -57,9 +57,9 @@ module tb_pynq_axilite;
 
     reg signed [15:0] golden_all [0:377];
     reg signed [15:0] exp_logit [0:5];
-    integer pass_count;
-    integer errors;
-    integer stream_words; // diagnostic: words accepted by the core this frame
+    integer pass_count = 0;
+    integer errors = 0;
+    integer stream_words = 0; // diagnostic: words accepted by the core this frame
 
     always @(posedge clk)
         if (dut.stream_active && dut.core_tvalid && dut.core_tready)
@@ -118,7 +118,13 @@ module tb_pynq_axilite;
         end
     endtask
 
-    integer f, i, polls;
+    // Initialized at declaration: xsim 2022.2 mishandles the
+    // uninitialized loop integer f (sticks at x, frame 0 fails)
+    // even though iverilog runs it fine.
+    integer f = 0;
+    integer i = 0;
+    integer polls = 0;
+    reg [2:0] f_class = 0;
     reg [31:0] rd, status;
     reg signed [15:0] got_logit;
     reg frame_ok;
@@ -146,14 +152,19 @@ module tb_pynq_axilite;
             $display("TB_PYNQ: FAIL INPUT_COUNT=%0d expected 63", rd);
         end
 
-        for (f = 0; f < 6; f = f + 1) begin
+        f = 0;
+        while (f < 6) begin
+            f_class = f[2:0];
             frame_ok = 1;
             stream_words = 0;
             // 1. Write all 63 inputs (rotate AW/W ordering per frame)
-            for (i = 0; i < 63; i = i + 1)
+            i = 0;
+            while (i < 63) begin
                 axil_write(10'h100 + i*4,
                            {{16{golden_all[f*63+i][15]}}, golden_all[f*63+i]},
                            f % 3);
+                i = i + 1;
+            end
             // 2. Read back the last input word, INPUT[62] at 0x1F8
             axil_read(10'h1F8, rd);
             if (rd[15:0] !== golden_all[f*63+62]) begin
@@ -182,7 +193,7 @@ module tb_pynq_axilite;
             end
             // 4. Read and compare result
             axil_read(10'h008, rd);
-            if (rd[2:0] !== f[2:0]) frame_ok = 0;
+            if (rd[2:0] !== f_class) frame_ok = 0;
             axil_read(10'h00C, rd);
             got_logit = rd[15:0];
             if (got_logit !== exp_logit[f]) frame_ok = 0;
@@ -198,6 +209,7 @@ module tb_pynq_axilite;
                          f, (f==0?"a":f==1?"b":f==2?"c":f==3?"g":f==4?"l":"y"),
                          got_logit, f, exp_logit[f], stream_words);
             end
+            f = f + 1;
         end
 
         $display("TB_PYNQ: %0d/6 PASS", pass_count);
