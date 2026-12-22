@@ -49,6 +49,8 @@ The Q8.8 `.mem` weight files committed in `tb/` were generated from an **earlier
 - `docs/` — PYNQ block-design steps
 - `vivado_*.tcl` — project creation / synthesis scripts
 
+Verified in **Vivado 2022.2 xsim** on 22 Dec 2026: `tb_pynq_axilite` 6/6 PASS (copy `tb/*.mem` into the working directory first, the RTL `$readmemh` paths are relative).
+
 ## Run the simulation (Icarus Verilog)
 
 ```bash
