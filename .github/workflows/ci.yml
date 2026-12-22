@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+      # Testbenches run from tb/ so the RTL $readmemh paths resolve
+      # against the .mem files committed in tb/.
+      - name: Run all-classes testbench (mlp_tb_all, AXI4-Stream top)
+        working-directory: tb
+        run: |
+          iverilog -o /tmp/mlp_tb_all.vvp ../rtl/pe_q88.v ../rtl/mlp_core.v ../rtl/mlp_top.v mlp_tb_all.v
+          vvp /tmp/mlp_tb_all.vvp | tee /tmp/mlp_tb_all.log
+          grep -q "TB_ALL: 6/6 PASS" /tmp/mlp_tb_all.log
+          ! grep -q "FAIL" /tmp/mlp_tb_all.log
+      - name: Run PYNQ AXI-Lite testbench (tb_pynq_axilite)
+        working-directory: tb
+        run: |
+          iverilog -o /tmp/tb_pynq_axilite.vvp ../rtl/pe_q88.v ../rtl/mlp_core.v ../rtl/dds_tone.v ../rtl/mlp_top_pynq.v tb_pynq_axilite.v
+          vvp /tmp/tb_pynq_axilite.vvp | tee /tmp/tb_pynq_axilite.log
+          grep -q "TB_PYNQ: 6/6 PASS" /tmp/tb_pynq_axilite.log
+          ! grep -q "FAIL" /tmp/tb_pynq_axilite.log
