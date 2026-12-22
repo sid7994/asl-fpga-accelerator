@@ -101,7 +101,10 @@ module mlp_core #(
 
     // PE input mux (combinational)
     integer gi;
-    integer out_n;
+    integer out_n_c; // combinational PE mux only
+    integer out_n_q; // clocked STORE states only (separate var:
+                     // sharing one integer across always blocks
+                     // is multi-driven)
     always @* begin
         for (gi=0; gi<N_PE; gi=gi+1) begin
             pe_a[gi] = 16'sd0;
@@ -109,26 +112,26 @@ module mlp_core #(
         end
         if (state==S_L1_MAC) begin
             for (gi=0; gi<N_PE; gi=gi+1) begin
-                out_n = batch*16 + gi;
-                if (out_n < H1_DIM) begin
+                out_n_c = batch*16 + gi;
+                if (out_n_c < H1_DIM) begin
                     pe_a[gi] = act_in[in_idx];
-                    pe_b[gi] = w1_mem[out_n*IN_DIM + in_idx];
+                    pe_b[gi] = w1_mem[out_n_c*IN_DIM + in_idx];
                 end
             end
         end else if (state==S_L2_MAC) begin
             for (gi=0; gi<N_PE; gi=gi+1) begin
-                out_n = batch*16 + gi;
-                if (out_n < H2_DIM) begin
+                out_n_c = batch*16 + gi;
+                if (out_n_c < H2_DIM) begin
                     pe_a[gi] = act_h1[in_idx];
-                    pe_b[gi] = w2_mem[out_n*H1_DIM + in_idx];
+                    pe_b[gi] = w2_mem[out_n_c*H1_DIM + in_idx];
                 end
             end
         end else if (state==S_L3_MAC) begin
             for (gi=0; gi<N_PE; gi=gi+1) begin
-                out_n = batch*16 + gi;
-                if (out_n < OUT_DIM) begin
+                out_n_c = batch*16 + gi;
+                if (out_n_c < OUT_DIM) begin
                     pe_a[gi] = act_h2[in_idx];
-                    pe_b[gi] = w3_mem[out_n*H2_DIM + in_idx];
+                    pe_b[gi] = w3_mem[out_n_c*H2_DIM + in_idx];
                 end
             end
         end
@@ -200,10 +203,10 @@ module mlp_core #(
                 S_L1_DRAIN2: begin state <= S_L1_STORE; end
                 S_L1_STORE: begin
                     for (i=0; i<N_PE; i=i+1) begin
-                        out_n = batch*16 + i;
-                        if (out_n < H1_DIM) begin
-                            tmp_sum = pe_acc[i] + {{16{b1_mem[out_n][15]}}, b1_mem[out_n]};
-                            act_h1[out_n] <= relu_sat(tmp_sum);
+                        out_n_q = batch*16 + i;
+                        if (out_n_q < H1_DIM) begin
+                            tmp_sum = pe_acc[i] + {{16{b1_mem[out_n_q][15]}}, b1_mem[out_n_q]};
+                            act_h1[out_n_q] <= relu_sat(tmp_sum);
                         end
                     end
                     if (batch == 0) begin batch <= 1; in_idx <= 0; state <= S_L1_CLEAR; end
@@ -218,10 +221,10 @@ module mlp_core #(
                 S_L2_DRAIN2: begin state <= S_L2_STORE; end
                 S_L2_STORE: begin
                     for (i=0; i<N_PE; i=i+1) begin
-                        out_n = batch*16 + i;
-                        if (out_n < H2_DIM) begin
-                            tmp_sum = pe_acc[i] + {{16{b2_mem[out_n][15]}}, b2_mem[out_n]};
-                            act_h2[out_n] <= relu_sat(tmp_sum);
+                        out_n_q = batch*16 + i;
+                        if (out_n_q < H2_DIM) begin
+                            tmp_sum = pe_acc[i] + {{16{b2_mem[out_n_q][15]}}, b2_mem[out_n_q]};
+                            act_h2[out_n_q] <= relu_sat(tmp_sum);
                         end
                     end
                     batch <= 0; in_idx <= 0; state <= S_L3_CLEAR;
@@ -235,10 +238,10 @@ module mlp_core #(
                 S_L3_DRAIN2: begin state <= S_L3_STORE; end
                 S_L3_STORE: begin
                     for (i=0; i<N_PE; i=i+1) begin
-                        out_n = batch*16 + i;
-                        if (out_n < OUT_DIM) begin
-                            tmp_sum = pe_acc[i] + {{16{b3_mem[out_n][15]}}, b3_mem[out_n]};
-                            act_out[out_n] <= sat16(tmp_sum);
+                        out_n_q = batch*16 + i;
+                        if (out_n_q < OUT_DIM) begin
+                            tmp_sum = pe_acc[i] + {{16{b3_mem[out_n_q][15]}}, b3_mem[out_n_q]};
+                            act_out[out_n_q] <= sat16(tmp_sum);
                         end
                     end
                     state <= S_ARGMAX;
